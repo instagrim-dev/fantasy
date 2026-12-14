@@ -640,12 +640,31 @@ func (o languageModel) Stream(ctx context.Context, call fantasy.Call) (fantasy.S
 	}, nil
 }
 
+// hasGPT5OrLater reports whether the model ID names a GPT-5-or-newer
+// generation (gpt-5, gpt-6, ...). Such models use max_completion_tokens
+// instead of max_tokens and reasoning-style request handling, including
+// Azure deployment IDs that embed the generation (e.g. bmo-gpt-6-astra-dz).
+func hasGPT5OrLater(modelID string) bool {
+	lower := strings.ToLower(modelID)
+	for start := 0; ; {
+		idx := strings.Index(lower[start:], "gpt-")
+		if idx < 0 {
+			return false
+		}
+		pos := start + idx + len("gpt-")
+		if pos < len(lower) && lower[pos] >= '5' && lower[pos] <= '9' {
+			return true
+		}
+		start = pos
+	}
+}
+
 func isReasoningModel(modelID string) bool {
 	return strings.HasPrefix(modelID, "o1") || strings.Contains(modelID, "-o1") ||
 		strings.HasPrefix(modelID, "o3") || strings.Contains(modelID, "-o3") ||
 		strings.HasPrefix(modelID, "o4") || strings.Contains(modelID, "-o4") ||
 		strings.HasPrefix(modelID, "oss") || strings.Contains(modelID, "-oss") ||
-		strings.Contains(strings.ToLower(modelID), "gpt-5")
+		hasGPT5OrLater(modelID)
 }
 
 func isSearchPreviewModel(modelID string) bool {
@@ -655,12 +674,12 @@ func isSearchPreviewModel(modelID string) bool {
 func supportsFlexProcessing(modelID string) bool {
 	return strings.HasPrefix(modelID, "o3") || strings.Contains(modelID, "-o3") ||
 		strings.Contains(modelID, "o4-mini") ||
-		strings.Contains(strings.ToLower(modelID), "gpt-5")
+		hasGPT5OrLater(modelID)
 }
 
 func supportsPriorityProcessing(modelID string) bool {
 	return strings.Contains(strings.ToLower(modelID), "gpt-4") ||
-		strings.Contains(strings.ToLower(modelID), "gpt-5") ||
+		hasGPT5OrLater(modelID) ||
 		strings.HasPrefix(modelID, "o3") ||
 		strings.Contains(modelID, "-o3") ||
 		strings.Contains(modelID, "o4-mini")
